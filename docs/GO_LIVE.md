@@ -78,3 +78,13 @@ After running `npm run android:keystore` on your machine, add these repository s
 Then run **Actions → Release APK → Run workflow**. It builds `app-release.apk`, prints the signing certificate
 fingerprint (compare it with the one the keystore script printed) and attaches the APK as a build artifact.
 The key never enters the repository or the logs.
+
+## Vehicle register and integration events
+
+- The migration `20261130090000_vehicle_movement` is applied automatically by the production build.
+- Open **Integrations** after the first deploy: it shows "Not connected" until the `GATE_*` variables are set; vehicle and
+  incident events queue safely in the meantime and are sent in order once connected.
+- Publish the Android app so managers can download it from the Dashboard: build the signed release, then
+  `npm run apk:manifest` and commit `artifacts/android/security-gateway-release.apk` and `artifacts/android/release.json`
+  (see `APK_DISTRIBUTION.md`). Until then the Dashboard card says no release has been published.
+- Give the inventory developer `API_HANDBOOK.pdf` and `openapi/integration-v1.yaml`.
