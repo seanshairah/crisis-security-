@@ -1,0 +1,26 @@
+{
+  "deliveryId": "evt_010",
+  "eventId": "evt_010",
+  "event": "security.incident_recorded",
+  "schemaVersion": 1,
+  "sequence": 1,
+  "occurredAt": "2026-11-30T10:54:36.086Z",
+  "site": {
+    "id": "id_002",
+    "name": "Harare Warehouse 2"
+  },
+  "recordedBy": {
+    "kind": "GUARD",
+    "name": "Rudo Chari",
+    "guardNo": "G-014"
+  },
+  "incident": {
+    "id": "id_011",
+    "number": "INC-2026-0003",
+    "source": "ADMIN",
+    "status": "OPEN",
+    "category": "THEFT",
+    "severity": "HIGH",
+    "description": "Fence cut at the loading bay"
+  }
+}

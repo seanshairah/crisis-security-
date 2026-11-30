@@ -79,3 +79,22 @@ test("documented event names are exactly the ones the platform can send", () => 
     for (const name of e.properties?.inventoryEvents?.items?.enum ?? [])
       assert.ok(gate.includes(name), `${name} is documented but never emitted`);
 });
+
+test("the handbook examples are real events of the documented type", () => {
+  const dir = "docs/examples";
+  for (const f of readdirSync(dir).filter((n) => n.endsWith(".json"))) {
+    const e = JSON.parse(readFileSync(path.join(dir, f), "utf8"));
+    for (const k of ["deliveryId", "eventId", "event", "schemaVersion", "sequence"])
+      assert.ok(k in e, `${f} is missing the envelope field ${k}`);
+    assert.equal(e.deliveryId, e.eventId);
+    assert.equal(e.schemaVersion, 1);
+    assert.equal(
+      f.replace(/\.json$/, ""),
+      String(e.event).replace(/[._]/g, "-").replace("gate-decision-v1", "gate-decision-v1"),
+    );
+    assert.ok(
+      !JSON.stringify(e).match(/sessionId|deviceId|checkpointId/),
+      `${f} leaks an internal id`,
+    );
+  }
+});

@@ -78,10 +78,7 @@ export async function deliverIntegrationEvents(limit = 10) {
     handled++;
     const attempts = d.attempts + 1;
     const started = Date.now();
-    const out = await postSigned(cfg.url, cfg.token, cfg.secret, d.type, d.id, {
-      eventId: d.id,
-      ...(d.payload as object),
-    });
+    const out = await postSigned(cfg.url, cfg.token, cfg.secret, d.type, d.id, d.payload as object);
     const dead = !out.success && (out.permanent || attempts >= maxAttempts());
     const marked = await db.$transaction(async (tx) => {
       const r = await tx.integrationEvent.updateMany({

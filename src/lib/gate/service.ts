@@ -223,7 +223,7 @@ async function queueDecision(tx: Prisma.TransactionClient, id: string) {
     include: { location: { select: { name: true } } },
   });
   if (!["APPROVED", "REJECTED"].includes(m.status)) return;
-  const [guardRow, checkpoint] = await Promise.all([
+  const [guardRow, checkpointRow] = await Promise.all([
     m.guardId
       ? tx.guard.findUnique({
           where: { id: m.guardId },
@@ -237,11 +237,12 @@ async function queueDecision(tx: Prisma.TransactionClient, id: string) {
         })
       : null,
   ]);
+  // Names and the guard number only: internal ids never leave the platform.
   const guard = guardRow && {
-    id: guardRow.id,
     guardNo: guardRow.guardNo,
     name: `${guardRow.firstName} ${guardRow.lastName}`.trim(),
   };
+  const checkpoint = checkpointRow && { name: checkpointRow.name };
   // Frozen at decision time: names are copied in so a later rename never rewrites what was sent.
   await tx.gateDelivery.create({
     data: {
@@ -251,6 +252,9 @@ async function queueDecision(tx: Prisma.TransactionClient, id: string) {
         JSON.stringify({
           event: "gate.decision.v1",
           schemaVersion: 1,
+          // Same envelope as every other event: an order within the record, and when it happened.
+          sequence: m.version,
+          occurredAt: m.decisionAt,
           movementId: m.id,
           reference: m.sourceReference,
           externalReference:
@@ -282,10 +286,6 @@ async function queueDecision(tx: Prisma.TransactionClient, id: string) {
                 ]
               : ["inventory.transaction_rejected"],
           reason: m.reason,
-          guardId: m.guardId,
-          shiftId: m.shiftId,
-          checkpointId: m.checkpointId,
-          decisionBy: m.decisionBy,
           decisionAt: m.decisionAt,
           version: m.version,
           correctionOf: m.correctionOf,

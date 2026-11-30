@@ -37,7 +37,7 @@ export async function postSigned(
   deliveryId: string,
   payload: object,
 ): Promise<Outcome> {
-  const body = JSON.stringify({ deliveryId, ...payload });
+  const body = JSON.stringify({ deliveryId, eventId: deliveryId, ...payload });
   const timestamp = Math.floor(Date.now() / 1000);
   let response: Response;
   try {

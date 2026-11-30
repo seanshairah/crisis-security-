@@ -457,8 +457,8 @@ components:
               type: array
               items: { type: string, enum: [inventory.transaction_approved, inventory.transaction_rejected, inventory.stock_received, inventory.stock_dispatched] }
             reason: { type: [string, "null"] }
-            guard: { type: [object, "null"], properties: { id: { type: string }, guardNo: { type: string }, name: { type: string } } }
-            checkpoint: { type: [object, "null"], properties: { id: { type: string }, name: { type: string } } }
+            guard: { type: [object, "null"], properties: { guardNo: { type: string }, name: { type: string } } }
+            checkpoint: { type: [object, "null"], properties: { name: { type: string } } }
             decidedByRole: { type: string, enum: [GUARD, SUPERVISOR] }
             decisionAt: { type: string, format: date-time }
             capturedAt: { type: [string, "null"], format: date-time }

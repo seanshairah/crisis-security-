@@ -2,6 +2,11 @@
 import assert from "node:assert/strict";
 import { randomUUID, createHash } from "node:crypto";
 import { createServer } from "node:http";
+import { spawn } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { db } from "../../src/lib/db";
 import {
   applyVehicleCommand,
@@ -11,7 +16,11 @@ import {
   visitDetail,
 } from "../../src/lib/vehicles/service";
 import { deliverIntegrationEvents, retryIntegrationEvent } from "../../src/lib/integration/outbox";
-import { verifyGateSignature, verifyGateSignatureAny } from "../../src/lib/gate/signing";
+import {
+  signGateBody,
+  verifyGateSignature,
+  verifyGateSignatureAny,
+} from "../../src/lib/gate/signing";
 import { createIncident } from "../../src/lib/services/incidents";
 import { GET as listRoute } from "../../src/app/api/integration/v1/vehicle-visits/route";
 import { GET as oneRoute } from "../../src/app/api/integration/v1/vehicle-visits/[reference]/route";
@@ -513,6 +522,97 @@ async function main() {
     ok("park + retry");
   } finally {
     await new Promise<void>((r, j) => server.close((e) => (e ? j(e) : r())));
+  }
+
+  // 8b. The handbook's reference receiver, run for real against events from the real queue.
+  {
+    const dir = mkdtempSync(path.join(tmpdir(), "receiver-"));
+    const dbFile = path.join(dir, "inventory.sqlite");
+    const port = 4300 + Math.floor(Math.random() * 500);
+    const TOKEN = "r".repeat(40);
+    const SECRET = "q".repeat(40);
+    const child = spawn(process.execPath, ["--no-warnings", "docs/examples/receiver.mjs"], {
+      env: { ...process.env, TOKEN, SECRET, DB: dbFile, PORT: String(port) },
+      stdio: "ignore",
+    });
+    try {
+      for (let i = 0; i < 50; i++) {
+        try {
+          await fetch(`http://127.0.0.1:${port}/`);
+          break;
+        } catch {
+          await new Promise((r) => setTimeout(r, 100));
+        }
+      }
+      process.env.GATE_OUTBOUND_URL = `http://127.0.0.1:${port}`;
+      process.env.GATE_OUTBOUND_TOKEN = TOKEN;
+      process.env.GATE_OUTBOUND_SIGNING_SECRET = SECRET;
+      process.env.GATE_ALLOW_LOCAL_TEST = "true";
+      const inc2 = await createIncident({
+        guardId: guard.id,
+        locationId: site.id,
+        category: "THEFT",
+        severity: "HIGH",
+        description: "Gate left open overnight",
+        source: "ADMIN",
+      });
+      const hb = await applyVehicleCommand(
+        device.id,
+        arrive({ truckRegistration: "DOC 1", odometerKm: 5000 }),
+      );
+      await applyVehicleCommand(device.id, depart(hb.visitId, { odometerKm: 5030, fuel: "HALF" }));
+      await db.integrationEvent.updateMany({
+        where: { status: { not: "SENT" } },
+        data: { nextAttemptAt: new Date(0), deadAt: null },
+      });
+      for (let i = 0; i < 6; i++) await deliverIntegrationEvents(20);
+      const store = new DatabaseSync(dbFile);
+      const row = store
+        .prepare(
+          "select status, departure_odometer d, arrival_odometer a from vehicle_visits where reference=?",
+        )
+        .get(hb.reference) as { status: string; d: number; a: number };
+      assert.deepEqual({ ...row }, { status: "DEPARTED", d: 5030, a: 5000 });
+      const incRow = store
+        .prepare("select category from incidents where number=?")
+        .get(inc2.incidentNo) as { category: string } | undefined;
+      assert.equal(incRow?.category, "THEFT");
+      const processed = (
+        store.prepare("select count(*) c from processed_events").get() as { c: number }
+      ).c;
+      assert.ok(processed >= 3);
+      // A repeat of an event it already holds is acknowledged and applied once.
+      const held = await db.integrationEvent.findFirstOrThrow({
+        where: { aggregateId: hb.visitId, sequence: 1 },
+      });
+      const body = JSON.stringify({
+        deliveryId: held.id,
+        eventId: held.id,
+        ...(held.payload as object),
+      });
+      const ts = Math.floor(Date.now() / 1000);
+      const post = (b: string, secret = SECRET) =>
+        fetch(`http://127.0.0.1:${port}/`, {
+          method: "POST",
+          headers: {
+            authorization: `Bearer ${TOKEN}`,
+            "x-crisis-timestamp": String(ts),
+            "x-crisis-signature": signGateBody(secret, ts, b),
+          },
+          body: b,
+        });
+      const again = await post(body);
+      assert.equal(again.status, 200);
+      assert.equal(
+        (store.prepare("select count(*) c from processed_events").get() as { c: number }).c,
+        processed,
+      );
+      assert.equal((await post(body, "x".repeat(40))).status, 401, "a bad signature is refused");
+      store.close();
+    } finally {
+      child.kill();
+    }
+    ok("handbook receiver");
   }
 
   // 9. External read API: token, scope, cursor, no internal ids.

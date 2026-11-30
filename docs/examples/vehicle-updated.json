@@ -1,0 +1,51 @@
+{
+  "deliveryId": "evt_008",
+  "eventId": "evt_008",
+  "event": "vehicle.updated",
+  "schemaVersion": 1,
+  "sequence": 2,
+  "occurredAt": "2026-11-30T10:54:36.041Z",
+  "receivedAt": "2026-11-30T10:54:36.042Z",
+  "site": {
+    "id": "id_002",
+    "name": "Harare Warehouse 2"
+  },
+  "recordedBy": {
+    "kind": "USER"
+  },
+  "visit": {
+    "id": "id_009",
+    "driver": {
+      "name": "Rudo Chari",
+      "idNumber": "63-123456X63"
+    },
+    "status": "INSIDE",
+    "purpose": "Deliver maize",
+    "arrivedAt": "2026-11-30T10:14:36.024Z",
+    "reference": "VM-20261130-H4YVG",
+    "departedAt": null,
+    "destination": "Warehouse 2",
+    "vehicleType": "TRUCK",
+    "transportCompany": "Tafara Haulage",
+    "truckRegistration": "LATE 1",
+    "trailerRegistration": "TR 77",
+    "previousVisitReference": null
+  },
+  "reading": {
+    "fuel": null,
+    "odometerKm": null
+  },
+  "arrival": {
+    "fuel": "HALF",
+    "note": null,
+    "odometerKm": 120000
+  },
+  "departure": null,
+  "derived": {
+    "minutesOnSite": null,
+    "fuelLevelChange": null,
+    "odometerDeltaKm": null
+  },
+  "flags": [],
+  "note": "Driver gave the wrong name\nDriver: Tendai Moyo \u2192 Rudo Chari"
+}
