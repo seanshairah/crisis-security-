@@ -271,6 +271,16 @@ async function queueDecision(tx: Prisma.TransactionClient, id: string) {
               ? differences(detailsSchema.parse(m.expected), detailsSchema.parse(m.observed))
               : [],
           status: m.status,
+          // Semantic names for receivers that route on meaning rather than on the delivery event type.
+          inventoryEvents:
+            m.status === "APPROVED"
+              ? [
+                  "inventory.transaction_approved",
+                  m.direction === "ARRIVAL"
+                    ? "inventory.stock_received"
+                    : "inventory.stock_dispatched",
+                ]
+              : ["inventory.transaction_rejected"],
           reason: m.reason,
           guardId: m.guardId,
           shiftId: m.shiftId,

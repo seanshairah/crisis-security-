@@ -578,6 +578,15 @@ async function main() {
     "APPROVED",
   );
   checks++;
+  const approvedPayload = (await db.gateDelivery.findFirstOrThrow({ where: { movementId: a.id } }))
+    .payload as { inventoryEvents: string[] };
+  assert.ok(approvedPayload.inventoryEvents.includes("inventory.transaction_approved"));
+  assert.ok(
+    approvedPayload.inventoryEvents.some((e) =>
+      ["inventory.stock_received", "inventory.stock_dispatched"].includes(e),
+    ),
+  );
+  checks++;
   console.log(
     `PASS: ${checks} inventory integration checks (${url.pathname.slice(1)}). All fixtures are isolated.`,
   );

@@ -1,7 +1,7 @@
 # Gate Inventory integration guide
 
 For the team running the **inventory system** that receives gate decisions from Crisis Security.
-Machine-readable contract: [`docs/openapi/gate-integration.yaml`](openapi/gate-integration.yaml).
+Machine-readable contract: [`docs/openapi/integration-v1.yaml`](openapi/integration-v1.yaml).
 A working receiver you can copy: [`scripts/gate-receiver.mjs`](../scripts/gate-receiver.mjs).
 
 ## How it fits together

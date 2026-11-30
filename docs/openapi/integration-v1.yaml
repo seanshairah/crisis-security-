@@ -1,0 +1,467 @@
+openapi: 3.1.0
+info:
+  title: Omega / Crisis Security integration API
+  version: "1.0"
+  summary: Two-way link between the guard platform and an external inventory and stock system.
+  description: |
+    The platform PUSHES signed events (webhooks) to your system and exposes a small authenticated API you can CALL
+    to announce expected movements, check their state, withdraw them, and reconcile vehicle records after an outage.
+
+    Every path below exists in the platform source; `tests/openapi-contract.test.ts` fails if this file and the
+    routes drift apart. See `docs/API_HANDBOOK.md` for the narrative guide and Node.js examples.
+
+    **Authentication.** Calls to the platform use `Authorization: Bearer <GATE_INBOUND_TOKEN>`. If the platform has
+    `GATE_INBOUND_SIGNING_SECRET` set, also send `x-crisis-timestamp` and `x-crisis-signature` (see Signing).
+    Events the platform sends to you carry `Authorization: Bearer <GATE_OUTBOUND_TOKEN>` and a signature.
+
+    **Signing.** `x-crisis-signature: v1=` + hex HMAC-SHA256 of `${x-crisis-timestamp}.${rawBody}` with the shared
+    secret. Reject timestamps more than 300 seconds from your clock. While a secret is being rotated the platform
+    also sends `x-crisis-signature-previous`, signed with the old secret.
+servers:
+  - url: https://YOUR-PORTAL-DOMAIN
+tags:
+  - name: Stock movements
+  - name: Vehicle records
+  - name: Webhook events
+security:
+  - bearer: []
+paths:
+  /api/gate/inbound:
+    post:
+      tags: [Stock movements]
+      summary: Announce an expected arrival or departure of goods
+      operationId: announceMovement
+      description: Safe to repeat. The same `reference` with identical details returns the existing record.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ExpectedMovement" }
+      responses:
+        "200": { description: Recorded, content: { application/json: { schema: { $ref: "#/components/schemas/Receipt" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorised" }
+        "403": { description: Site not enabled for this connection, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: Site does not exist or is not active, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: Reference already exists with different details, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "413": { description: Body over 100 KB }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /api/gate/inbound/{reference}:
+    get:
+      tags: [Stock movements]
+      summary: Gate decision and delivery progress of a movement you announced
+      operationId: getMovementStatus
+      parameters: [{ $ref: "#/components/parameters/reference" }]
+      responses:
+        "200": { description: Current state, content: { application/json: { schema: { $ref: "#/components/schemas/Receipt" } } } }
+        "401": { $ref: "#/components/responses/Unauthorised" }
+        "404": { description: Unknown reference, or a site this connection may not use, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/gate/inbound/{reference}/cancel:
+    post:
+      tags: [Stock movements]
+      summary: Withdraw a movement no guard has checked yet
+      operationId: cancelMovement
+      parameters: [{ $ref: "#/components/parameters/reference" }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string, maxLength: 500 }
+      responses:
+        "200": { description: Cancelled (repeating the call is harmless), content: { application/json: { schema: { $ref: "#/components/schemas/Receipt" } } } }
+        "401": { $ref: "#/components/responses/Unauthorised" }
+        "404": { description: Unknown reference, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: A guard has already checked it, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/integration/v1/vehicle-visits:
+    get:
+      tags: [Vehicle records]
+      summary: List vehicle visits for reconciliation
+      operationId: listVehicleVisits
+      description: |
+        Returns the same facts the webhooks carry, oldest change first, so a receiver that was down can catch up.
+        Page with `cursor`; ask only for what changed with `updatedAfter`.
+      parameters:
+        - name: updatedAfter
+          in: query
+          schema: { type: string, format: date-time }
+        - name: cursor
+          in: query
+          description: The `nextCursor` of the previous page.
+          schema: { type: string }
+        - name: status
+          in: query
+          schema: { type: string, enum: [INSIDE, DEPARTED] }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+      responses:
+        "200": { description: One page, content: { application/json: { schema: { $ref: "#/components/schemas/VehicleVisitPage" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorised" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /api/integration/v1/vehicle-visits/{reference}:
+    get:
+      tags: [Vehicle records]
+      summary: One vehicle visit by its reference
+      operationId: getVehicleVisit
+      parameters: [{ $ref: "#/components/parameters/reference" }]
+      responses:
+        "200": { description: The visit, content: { application/json: { schema: { $ref: "#/components/schemas/VehicleVisit" } } } }
+        "401": { $ref: "#/components/responses/Unauthorised" }
+        "404": { description: Unknown reference or out of scope, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+webhooks:
+  vehicleEvent:
+    post:
+      tags: [Webhook events]
+      summary: vehicle.arrived, vehicle.returned, vehicle.departed, vehicle.updated
+      operationId: receiveVehicleEvent
+      description: |
+        One event per change to a vehicle visit. `vehicle.returned` is sent instead of `vehicle.arrived` when the same
+        truck has been here before; `previousVisitReference` links the two. Events for one visit are delivered in
+        `sequence` order, never ahead of an earlier unsent one.
+      security: [{ webhookBearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/xEvent" }, { $ref: "#/components/parameters/xTimestamp" }, { $ref: "#/components/parameters/xSignature" }, { $ref: "#/components/parameters/xSignaturePrevious" }, { $ref: "#/components/parameters/idempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VehicleEvent" }
+      responses:
+        "200": { $ref: "#/components/responses/Ack" }
+  incidentEvent:
+    post:
+      tags: [Webhook events]
+      summary: security.incident_recorded
+      operationId: receiveIncidentEvent
+      security: [{ webhookBearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/xEvent" }, { $ref: "#/components/parameters/xTimestamp" }, { $ref: "#/components/parameters/xSignature" }, { $ref: "#/components/parameters/xSignaturePrevious" }, { $ref: "#/components/parameters/idempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IncidentEvent" }
+      responses:
+        "200": { $ref: "#/components/responses/Ack" }
+  gateDecisionEvent:
+    post:
+      tags: [Webhook events]
+      summary: gate.decision.v1 (stock received, dispatched, approved, rejected)
+      operationId: receiveGateDecision
+      description: |
+        Sent once a movement is APPROVED or REJECTED at the gate. `inventoryEvents` names what it means:
+        `inventory.transaction_approved` + `inventory.stock_received` (arrival) or `inventory.stock_dispatched`
+        (departure), or `inventory.transaction_rejected`. Only APPROVED should move stock. A supervisor's amendment
+        arrives as a new event with `correctionOf` set, always after the decision it amends.
+      security: [{ webhookBearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/xEvent" }, { $ref: "#/components/parameters/xTimestamp" }, { $ref: "#/components/parameters/xSignature" }, { $ref: "#/components/parameters/xSignaturePrevious" }, { $ref: "#/components/parameters/idempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GateDecisionEvent" }
+      responses:
+        "200": { $ref: "#/components/responses/Ack" }
+  ping:
+    post:
+      tags: [Webhook events]
+      summary: gate.ping.v1 (connectivity test)
+      operationId: receivePing
+      description: Acknowledge it and change nothing. Sent when an administrator presses "Send test".
+      security: [{ webhookBearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/xEvent" }, { $ref: "#/components/parameters/xTimestamp" }, { $ref: "#/components/parameters/xSignature" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deliveryId, event]
+              properties:
+                deliveryId: { type: string }
+                event: { const: gate.ping.v1 }
+                sentAt: { type: string, format: date-time }
+      responses:
+        "200": { $ref: "#/components/responses/Ack" }
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      description: GATE_INBOUND_TOKEN, 32+ characters, agreed out of band.
+    webhookBearer:
+      type: http
+      scheme: bearer
+      description: GATE_OUTBOUND_TOKEN, sent by the platform to your webhook URL.
+  parameters:
+    reference:
+      name: reference
+      in: path
+      required: true
+      schema: { type: string }
+    xEvent:
+      name: x-crisis-event
+      in: header
+      required: true
+      schema: { type: string }
+    xTimestamp:
+      name: x-crisis-timestamp
+      in: header
+      required: true
+      description: Unix seconds. Part of the signed text.
+      schema: { type: string, pattern: "^[0-9]{9,12}$" }
+    xSignature:
+      name: x-crisis-signature
+      in: header
+      required: true
+      description: "`v1=` + hex HMAC-SHA256 of `${timestamp}.${rawBody}`."
+      schema: { type: string }
+    xSignaturePrevious:
+      name: x-crisis-signature-previous
+      in: header
+      required: false
+      description: Present only during a secret rotation, signed with the previous secret.
+      schema: { type: string }
+    idempotencyKey:
+      name: idempotency-key
+      in: header
+      required: true
+      description: Equals `eventId` (and `deliveryId`). Stable across every retry of the same event.
+      schema: { type: string }
+  responses:
+    Ack:
+      description: |
+        Acknowledged. Answer within 10 seconds, only AFTER the event is stored. Repeat deliveries of an event you
+        already hold must be acknowledged the same way without applying it again.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Ack" }
+    BadRequest: { description: Invalid request, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    Unauthorised: { description: Missing or wrong token, or a bad signature, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    RateLimited: { description: Too many requests; retry after a moment, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  schemas:
+    Error:
+      type: object
+      properties: { error: { type: string } }
+    Ack:
+      type: object
+      required: [accepted, deliveryId]
+      properties:
+        accepted: { type: boolean }
+        deliveryId: { type: string, description: Must equal the event's deliveryId }
+        retryable: { type: boolean, description: "With accepted=false: false parks the event instead of retrying it." }
+    Fuel:
+      type: string
+      enum: [FULL, THREE_QUARTER, HALF, QUARTER, RESERVE]
+    Flag:
+      type: string
+      enum: [ODOMETER_DECREASED, ODOMETER_BELOW_LAST_DEPARTURE, FUEL_INCREASED_ON_SITE, LATE_UPLOAD]
+      description: |
+        ODOMETER_DECREASED: departure reading below arrival. ODOMETER_BELOW_LAST_DEPARTURE: return reading below the
+        last departure. FUEL_INCREASED_ON_SITE: more fuel leaving than arriving. LATE_UPLOAD: recorded offline and
+        reached the server more than 15 minutes later.
+    Item:
+      type: object
+      required: [name, quantity, unit]
+      properties:
+        name: { type: string, maxLength: 200 }
+        description: { type: string, maxLength: 500 }
+        quantity: { type: number, exclusiveMinimum: 0 }
+        unit: { type: string, maxLength: 40 }
+    Details:
+      type: object
+      required: [category, items, party, place, occurredAt, vehicleType]
+      properties:
+        category: { type: string, enum: [MAIZE, MACHINERY, OTHER] }
+        items: { type: array, minItems: 1, maxItems: 40, items: { $ref: "#/components/schemas/Item" } }
+        party: { type: string, maxLength: 200 }
+        place: { type: string, maxLength: 300 }
+        occurredAt: { type: string, format: date-time }
+        vehicleType: { type: string, enum: [NONE, TRUCK, CAR, BIKE, OTHER] }
+        registration: { type: string, maxLength: 40, description: Required when vehicleType is not NONE }
+        deliveryNote: { type: string, maxLength: 60 }
+        note: { type: string, maxLength: 2000 }
+    ExpectedMovement:
+      type: object
+      required: [reference, locationId, direction, details]
+      properties:
+        reference: { type: string, maxLength: 100 }
+        locationId: { type: string, description: Platform site id, enabled for your connection }
+        direction: { type: string, enum: [ARRIVAL, DEPARTURE] }
+        details: { $ref: "#/components/schemas/Details" }
+    Receipt:
+      type: object
+      properties:
+        movementId: { type: string }
+        reference: { type: string }
+        direction: { type: string }
+        status: { type: string, enum: [PENDING, REVIEW, APPROVED, REJECTED, CANCELLED] }
+        version: { type: integer }
+        reason: { type: [string, "null"] }
+        decidedAt: { type: [string, "null"], format: date-time }
+        decidedByRole: { type: [string, "null"], enum: [GUARD, SUPERVISOR, null] }
+        correctionOf: { type: [string, "null"] }
+        delivery:
+          type: [object, "null"]
+          properties:
+            status: { type: string, enum: [PENDING, SENDING, SENT, FAILED, NEEDS_ATTENTION] }
+            attempts: { type: integer }
+            sentAt: { type: [string, "null"], format: date-time }
+    Site:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+    Recorder:
+      type: object
+      description: Who recorded it. Guards are identified by number and name only, never by internal ids.
+      properties:
+        kind: { type: string, enum: [GUARD, USER] }
+        guardNo: { type: [string, "null"] }
+        name: { type: [string, "null"] }
+    Reading:
+      type: object
+      properties:
+        fuel: { oneOf: [{ $ref: "#/components/schemas/Fuel" }, { type: "null" }] }
+        odometerKm: { type: [integer, "null"] }
+    Derived:
+      type: object
+      properties:
+        minutesOnSite: { type: [integer, "null"] }
+        odometerDeltaKm: { type: [integer, "null"], description: Negative means the odometer went down; see flags }
+        fuelLevelChange: { type: [integer, "null"], description: "Gauge steps: FULL=4 … RESERVE=0. Negative means less fuel." }
+    VehicleVisit:
+      type: object
+      properties:
+        reference: { type: string, examples: ["VM-20261130-ABCDE"] }
+        status: { type: string, enum: [INSIDE, DEPARTED] }
+        site: { $ref: "#/components/schemas/Site" }
+        truckRegistration: { type: string }
+        trailerRegistration: { type: [string, "null"] }
+        vehicleType: { type: string, enum: [TRUCK, TANKER, VAN, CAR, TRACTOR, OTHER] }
+        driver:
+          type: object
+          properties:
+            name: { type: string }
+            idNumber: { type: [string, "null"] }
+        transportCompany: { type: [string, "null"] }
+        purpose: { type: string }
+        destination: { type: [string, "null"] }
+        previousVisitReference: { type: [string, "null"] }
+        arrivedAt: { type: string, format: date-time }
+        departedAt: { type: [string, "null"], format: date-time }
+        arrival:
+          type: [object, "null"]
+          properties:
+            fuel: { $ref: "#/components/schemas/Fuel" }
+            odometerKm: { type: integer }
+            note: { type: [string, "null"] }
+            flags: { type: array, items: { $ref: "#/components/schemas/Flag" } }
+        departure:
+          type: [object, "null"]
+          properties:
+            fuel: { $ref: "#/components/schemas/Fuel" }
+            odometerKm: { type: integer }
+            driverConfirmed: { type: boolean }
+            cargoReference: { type: [string, "null"] }
+            destination: { type: [string, "null"] }
+            note: { type: [string, "null"] }
+            flags: { type: array, items: { $ref: "#/components/schemas/Flag" } }
+        derived: { $ref: "#/components/schemas/Derived" }
+        updatedAt: { type: string, format: date-time }
+    VehicleVisitPage:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/VehicleVisit" } }
+        nextCursor: { type: [string, "null"] }
+    EventEnvelope:
+      type: object
+      required: [deliveryId, eventId, event, schemaVersion, sequence]
+      properties:
+        deliveryId: { type: string, description: Unique per event and identical on every retry. Store it before acknowledging. }
+        eventId: { type: string, description: Same value as deliveryId. }
+        event: { type: string }
+        schemaVersion: { type: integer, const: 1 }
+        sequence: { type: integer, description: Order within one record (visit or incident). Apply in order. }
+        occurredAt: { type: string, format: date-time, description: When it happened (ISO 8601, UTC). }
+        site: { $ref: "#/components/schemas/Site" }
+        recordedBy: { $ref: "#/components/schemas/Recorder" }
+    VehicleEvent:
+      allOf:
+        - { $ref: "#/components/schemas/EventEnvelope" }
+        - type: object
+          properties:
+            event: { type: string, enum: [vehicle.arrived, vehicle.returned, vehicle.departed, vehicle.updated] }
+            receivedAt: { type: string, format: date-time, description: When the platform received it; later than occurredAt for records captured offline. }
+            visit:
+              type: object
+              properties:
+                id: { type: string }
+                reference: { type: string }
+                status: { type: string, enum: [INSIDE, DEPARTED] }
+                truckRegistration: { type: string }
+                trailerRegistration: { type: [string, "null"] }
+                vehicleType: { type: string }
+                driver:
+                  type: object
+                  properties:
+                    name: { type: string }
+                    idNumber: { type: [string, "null"] }
+                transportCompany: { type: [string, "null"] }
+                purpose: { type: string }
+                destination: { type: [string, "null"] }
+                previousVisitReference: { type: [string, "null"] }
+                arrivedAt: { type: string, format: date-time }
+                departedAt: { type: [string, "null"], format: date-time }
+            reading: { $ref: "#/components/schemas/Reading" }
+            arrival: { type: [object, "null"] }
+            departure: { type: [object, "null"] }
+            derived: { $ref: "#/components/schemas/Derived" }
+            flags: { type: array, items: { $ref: "#/components/schemas/Flag" } }
+            note: { type: [string, "null"] }
+    IncidentEvent:
+      allOf:
+        - { $ref: "#/components/schemas/EventEnvelope" }
+        - type: object
+          properties:
+            event: { const: security.incident_recorded }
+            incident:
+              type: object
+              properties:
+                id: { type: string }
+                number: { type: string, examples: ["INC-2026-0042"] }
+                category: { type: string }
+                severity: { type: string, enum: [LOW, MEDIUM, HIGH, CRITICAL] }
+                status: { type: string }
+                source: { type: string }
+                description: { type: string }
+    GateDecisionEvent:
+      allOf:
+        - { $ref: "#/components/schemas/EventEnvelope" }
+        - type: object
+          properties:
+            event: { const: gate.decision.v1 }
+            movementId: { type: string }
+            reference: { type: string }
+            externalReference: { type: [string, "null"], description: Your own reference, without the platform prefix. }
+            source: { type: string, enum: [EXTERNAL, GUARD, CORRECTION] }
+            locationId: { type: string }
+            siteName: { type: string }
+            direction: { type: string, enum: [ARRIVAL, DEPARTURE] }
+            expected: { oneOf: [{ $ref: "#/components/schemas/Details" }, { type: "null" }] }
+            observed: { oneOf: [{ $ref: "#/components/schemas/Details" }, { type: "null" }] }
+            discrepancies: { type: array, items: { type: string } }
+            status: { type: string, enum: [APPROVED, REJECTED] }
+            inventoryEvents:
+              type: array
+              items: { type: string, enum: [inventory.transaction_approved, inventory.transaction_rejected, inventory.stock_received, inventory.stock_dispatched] }
+            reason: { type: [string, "null"] }
+            guard: { type: [object, "null"], properties: { id: { type: string }, guardNo: { type: string }, name: { type: string } } }
+            checkpoint: { type: [object, "null"], properties: { id: { type: string }, name: { type: string } } }
+            decidedByRole: { type: string, enum: [GUARD, SUPERVISOR] }
+            decisionAt: { type: string, format: date-time }
+            capturedAt: { type: [string, "null"], format: date-time }
+            receivedAt: { type: [string, "null"], format: date-time }
+            version: { type: integer }
+            correctionOf: { type: [string, "null"] }
