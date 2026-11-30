@@ -12,6 +12,7 @@ import {
 } from "../../src/lib/vehicles/service";
 import { deliverIntegrationEvents, retryIntegrationEvent } from "../../src/lib/integration/outbox";
 import { verifyGateSignature, verifyGateSignatureAny } from "../../src/lib/gate/signing";
+import { createIncident } from "../../src/lib/services/incidents";
 import { GET as listRoute } from "../../src/app/api/integration/v1/vehicle-visits/route";
 import { GET as oneRoute } from "../../src/app/api/integration/v1/vehicle-visits/[reference]/route";
 
@@ -345,6 +346,28 @@ async function main() {
   const detail = await visitDetail(user, rt.reference);
   assert.equal(detail.previous, r1.reference);
   ok("dashboard");
+
+  // 7b. An incident queues its audit event in the same transaction.
+  const inc = await createIncident({
+    guardId: guard.id,
+    locationId: site.id,
+    category: "THEFT",
+    severity: "HIGH",
+    description: "Fence cut at the loading bay",
+    source: "ADMIN",
+  });
+  const incEvent = await db.integrationEvent.findFirstOrThrow({
+    where: { aggregateType: "Incident", aggregateId: inc.id },
+  });
+  assert.equal(incEvent.type, "security.incident_recorded");
+  const incPayload = incEvent.payload as {
+    incident: { number: string; category: string };
+    site: { name: string };
+  };
+  assert.equal(incPayload.incident.number, inc.incidentNo);
+  assert.equal(incPayload.site.name, "Fixture warehouse");
+  assert.ok(!JSON.stringify(incEvent.payload).includes(guard.id));
+  ok("incident event");
 
   // 8. Delivery: signed, in order, parked on refusal, retryable, rotation-friendly.
   let mode: "outage" | "ok" | "reject" = "outage";

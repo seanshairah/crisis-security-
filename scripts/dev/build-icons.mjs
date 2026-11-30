@@ -161,6 +161,8 @@ const NAMES = {
     "delete",
     "play_arrow",
     "fast_forward",
+    "local_shipping",
+    "webhook",
   ],
 };
 

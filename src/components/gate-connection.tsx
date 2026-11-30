@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { fmtDateTime } from "@/lib/time";
 
 export type ConnectionStatus = {
   outbound: { configured: boolean; problems: string[]; host: string | null };
@@ -12,7 +13,7 @@ export type ConnectionStatus = {
   oldestWaitingAt: string | null;
 };
 
-const when = (v: string | null) => (v ? new Date(v).toLocaleString() : "Never");
+const when = (v: string | null) => (v ? fmtDateTime(v) : "Never");
 
 /** Admin-only. Shows whether the inventory system is reachable and lets an operator test or flush the queue. */
 export function GateConnection({ status }: { status: ConnectionStatus }) {

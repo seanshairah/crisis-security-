@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import type { GateDetails } from "@/lib/gate/contract";
 import QRCode from "qrcode";
+import { fmtDateTime } from "@/lib/time";
 import { GateConnection, type ConnectionStatus } from "@/components/gate-connection";
 const approvalLabel: Record<string, string> = {
   PENDING: "Awaiting physical check",
@@ -46,7 +47,7 @@ function Details({ title, d }: { title: string; d: GateDetails | null }) {
             {d.party} · {d.place}
           </p>
           <p className="text-sm text-ink-2">
-            {new Date(d.occurredAt).toLocaleString()} · {d.vehicleType} {d.registration}
+            {fmtDateTime(d.occurredAt)} · {d.vehicleType} {d.registration}
             {d.deliveryNote ? ` · Note ${d.deliveryNote}` : ""}
           </p>
           <ul className="my-3 space-y-2">
@@ -416,7 +417,7 @@ export function GateInventory({
           <ul className="space-y-2 text-sm">
             {history.map((h, i) => (
               <li key={i}>
-                {new Date(h.createdAt).toLocaleString()} · {h.actor} ·{" "}
+                {fmtDateTime(h.createdAt)} · {h.actor} ·{" "}
                 {h.action.startsWith("COMMAND:") ? "Physical check recorded" : h.action}
               </li>
             ))}

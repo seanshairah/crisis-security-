@@ -114,3 +114,4 @@ jobs:
       - run: npm ci
       - run: npx prisma migrate deploy
       - run: npm run test:gate-integration
+      - run: npm run test:vehicle-integration
