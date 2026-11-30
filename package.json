@@ -59,6 +59,7 @@
     "docs:api": "tsx scripts/dev/generate-patrol-api-docs.ts",
     "docs:api:check": "tsx scripts/dev/generate-patrol-api-docs.ts --check",
     "gate:receiver": "node scripts/gate-receiver.mjs",
+    "test:vehicle-integration": "node --import tsx scripts/dev/vehicle-integration.ts",
     "test:gate-integration": "node --import tsx scripts/dev/gate-inventory-integration.ts"
   },
   "prisma": {
