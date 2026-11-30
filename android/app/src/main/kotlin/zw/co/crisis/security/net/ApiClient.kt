@@ -38,6 +38,8 @@ class ApiClient(private val baseUrl: String, private val token: String? = null) 
     /** GET /api/gateways/config — guard, shift, site, policy. */
     fun gateList(sessionId: String, query: String = ""): JSONObject = get("/api/gate/device?sessionId="+java.net.URLEncoder.encode(sessionId,"UTF-8")+"&q="+java.net.URLEncoder.encode(query,"UTF-8"))
     fun gateCommand(command: JSONObject): JSONObject = post("/api/gate/device",command)
+    fun vehicleList(sessionId: String, query: String = ""): JSONObject = get("/api/vehicles/device?sessionId="+java.net.URLEncoder.encode(sessionId,"UTF-8")+"&q="+java.net.URLEncoder.encode(query,"UTF-8"))
+    fun vehicleCommand(command: JSONObject): JSONObject = post("/api/vehicles/device",command)
     fun patrolConfig(): JSONObject = get("/api/patrols/session")
     fun patrolLogin(guardNo: String, pin: String): JSONObject = post("/api/patrols/session", JSONObject().put("guardNo", guardNo).put("pin", pin))
     fun patrolLogout(sessionId: String): JSONObject = post("/api/patrols/logout", JSONObject().put("sessionId", sessionId))

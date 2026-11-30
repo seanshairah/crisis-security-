@@ -69,6 +69,7 @@ class PatrolSessionActivity : AppCompatActivity() {
         holder.removeAllViews()
         val content = Ui.column(this)
         content.addView(android.widget.Button(this).apply { text = "Gate Inventory"; isAllCaps = false; minHeight = Ui.dp(this@PatrolSessionActivity, 56); setOnClickListener { startActivity(Intent(this@PatrolSessionActivity, GateInventoryActivity::class.java)) } })
+        content.addView(android.widget.Button(this).apply { text = "Vehicle movement"; isAllCaps = false; minHeight = Ui.dp(this@PatrolSessionActivity, 56); setOnClickListener { startActivity(Intent(this@PatrolSessionActivity, VehicleActivity::class.java)) } })
         content.addView(GuardScreens.session(this, model, message, actions))
         holder.addView(content)
         chrome.refreshSync()
