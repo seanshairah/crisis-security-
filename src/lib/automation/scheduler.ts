@@ -1,4 +1,5 @@
 import { deliverGateDecisions } from "@/lib/gate/delivery";
+import { deliverIntegrationEvents } from "@/lib/integration/outbox";
 /**
  * Who runs the automation engine, and how often.
  *
@@ -86,6 +87,11 @@ export async function runScheduledTick(
       await deliverGateDecisions(3);
     } catch {
       report.errors.push("Gate Inventory delivery could not run; retry pending.");
+    }
+    try {
+      await deliverIntegrationEvents(5);
+    } catch {
+      report.errors.push("Integration event delivery could not run; retry pending.");
     }
     error = report.errors.length ? report.errors.slice(0, 5).join(" · ").slice(0, 500) : null;
   } catch (e) {

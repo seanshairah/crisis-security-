@@ -33,8 +33,8 @@ object GateScreens {
     interface ItemsActions { fun back() {}; fun vehicle(v: String) {}; fun unit(i: Int) {}; fun add() {}; fun remove(i: Int) {}; fun next() {} }
     interface ReviewActions { fun edit() {}; fun decision(d: String) {}; fun reason(r: String) {}; fun save() {} }
 
-    private fun dp(c: Context, v: Number) = Ui.dp(c, v)
-    private fun page(c: Context) = Ui.column(c).apply { setPadding(dp(c, 22), dp(c, 16), dp(c, 22), dp(c, 28)) }
+    internal fun dp(c: Context, v: Number) = Ui.dp(c, v)
+    internal fun page(c: Context) = Ui.column(c).apply { setPadding(dp(c, 22), dp(c, 16), dp(c, 22), dp(c, 28)) }
     private fun time(ms: Long): String {
         val day = SimpleDateFormat("yyyyMMdd", Locale.getDefault())
         val today = day.format(Date()) == day.format(Date(ms))
@@ -43,7 +43,7 @@ object GateScreens {
     private fun tint(t: GateTracks.Tone) = when (t) { GateTracks.Tone.OK -> R.color.ok; GateTracks.Tone.WAIT -> R.color.warn; GateTracks.Tone.WARN -> R.color.warn; GateTracks.Tone.CRITICAL -> R.color.critical; GateTracks.Tone.IDLE -> R.color.ink2 }
     private fun softOf(t: GateTracks.Tone) = when (t) { GateTracks.Tone.OK -> R.color.ok_soft; GateTracks.Tone.CRITICAL -> R.color.critical_soft; GateTracks.Tone.IDLE -> R.color.chip; else -> R.color.warn_soft }
 
-    private fun header(c: Context, col: LinearLayout, back: String, onBack: () -> Unit, title: String, sub: String?, step: Int?) {
+    internal fun header(c: Context, col: LinearLayout, back: String, onBack: () -> Unit, title: String, sub: String?, step: Int?) {
         col.addView(GuardScreens.backRow(c, back, onBack))
         col.addView(Ui.title(c, title, 34f), Ui.lp(MATCH, WRAP, dp(c, 6)))
         if (sub != null) col.addView(Ui.text(c, sub, 13f, R.color.ink2), Ui.lp(MATCH, WRAP, dp(c, 4)))
@@ -52,15 +52,15 @@ object GateScreens {
         }, Ui.lp(MATCH, dp(c, 4), dp(c, 14)))
     }
 
-    private fun label(c: Context, text: String, note: String? = null) = Ui.row(c, 4).apply {
+    internal fun label(c: Context, text: String, note: String? = null) = Ui.row(c, 4).apply {
         addView(Ui.text(c, text, 12f, R.color.ink2)); if (note != null) addView(Ui.text(c, "· $note", 12f, R.color.accent))
     }
 
-    private fun errorLine(c: Context, col: LinearLayout, message: String?) {
+    internal fun errorLine(c: Context, col: LinearLayout, message: String?) {
         if (message != null) col.addView(Ui.text(c, message, 12f, R.color.critical, 500), Ui.lp(MATCH, WRAP, dp(c, 4)))
     }
 
-    private fun field(c: Context, col: LinearLayout, title: String, value: String, hint: String, error: String?, note: String? = null, type: Int = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, onChange: (String) -> Unit): EditText {
+    internal fun field(c: Context, col: LinearLayout, title: String, value: String, hint: String, error: String?, note: String? = null, type: Int = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, onChange: (String) -> Unit): EditText {
         col.addView(label(c, title, note), Ui.lp(MATCH, WRAP, dp(c, 12)))
         val edit = EditText(c).apply {
             setText(value); this.hint = hint; inputType = type; textSize = 15f; setTextColor(c.getColor(R.color.ink)); setHintTextColor(c.getColor(R.color.ink3))
@@ -78,7 +78,7 @@ object GateScreens {
         return edit
     }
 
-    private fun chips(c: Context, col: LinearLayout, options: List<Pair<String, String>>, selected: String, onPick: (String) -> Unit) {
+    internal fun chips(c: Context, col: LinearLayout, options: List<Pair<String, String>>, selected: String, onPick: (String) -> Unit) {
         col.addView(Ui.row(c, 8).apply {
             options.forEach { (key, text) ->
                 val on = key == selected
@@ -90,16 +90,16 @@ object GateScreens {
         }, Ui.lp(MATCH, dp(c, 46), dp(c, 5)))
     }
 
-    private fun select(c: Context, value: String, error: Boolean = false, onClick: () -> Unit) = Ui.row(c, 8).apply {
+    internal fun select(c: Context, value: String, error: Boolean = false, onClick: () -> Unit) = Ui.row(c, 8).apply {
         background = Ui.round(c, c.getColor(R.color.surface), 14, c.getColor(if (error) R.color.critical else R.color.line)); setPadding(dp(c, 14), 0, dp(c, 10), 0)
         addView(Ui.text(c, value, 15f), LinearLayout.LayoutParams(0, WRAP, 1f))
         addView(Ui.icon(c, R.drawable.ms_chevron_right, 22, R.color.ink2).apply { rotation = 90f })
         isClickable = true; isFocusable = true; contentDescription = value; setOnClickListener { onClick() }
     }
 
-    private fun cta(c: Context, text: String, icon: Int?, onClick: () -> Unit) = HomeView.primaryButton(c, icon, text, onClick).apply { minimumHeight = dp(c, 52) }
+    internal fun cta(c: Context, text: String, icon: Int?, onClick: () -> Unit) = HomeView.primaryButton(c, icon, text, onClick).apply { minimumHeight = dp(c, 52) }
 
-    private fun card(c: Context) = Ui.column(c).apply { background = Ui.round(c, c.getColor(R.color.surface), 20, c.getColor(R.color.line)); setPadding(dp(c, 14), dp(c, 14), dp(c, 14), dp(c, 14)) }
+    internal fun card(c: Context) = Ui.column(c).apply { background = Ui.round(c, c.getColor(R.color.surface), 20, c.getColor(R.color.line)); setPadding(dp(c, 14), dp(c, 14), dp(c, 14), dp(c, 14)) }
 
     // ── Gate home ──────────────────────────────────────────────────────────────────────────────
     fun home(c: Context, m: Home, a: HomeActions): View {
@@ -143,7 +143,7 @@ object GateScreens {
         isClickable = true; isFocusable = true; contentDescription = r.title; setOnClickListener { onClick() }
     }
 
-    private fun miniChip(c: Context, t: GateTracks.Track) = Ui.text(c, t.chip, 11f, tint(t.tone), 700).apply { background = Ui.round(c, c.getColor(softOf(t.tone)), 10); setPadding(dp(c, 8), dp(c, 4), dp(c, 8), dp(c, 4)); contentDescription = "${t.title}: ${t.value}" }
+    internal fun miniChip(c: Context, t: GateTracks.Track) = Ui.text(c, t.chip, 11f, tint(t.tone), 700).apply { background = Ui.round(c, c.getColor(softOf(t.tone)), 10); setPadding(dp(c, 8), dp(c, 4), dp(c, 8), dp(c, 4)); contentDescription = "${t.title}: ${t.value}" }
 
     // ── Step 1: where and who ─────────────────────────────────────────────────────────────────
     fun stepWhere(c: Context, f: GateForm, site: String, gateName: String, errors: Map<String, String>, a: WhereActions): View {
@@ -250,7 +250,7 @@ object GateScreens {
     }
 
     // ── Step 4: result ────────────────────────────────────────────────────────────────────────
-    fun result(c: Context, headline: String, body: String, tracks: List<GateTracks.Track>, advice: String, onView: () -> Unit, onDone: () -> Unit): View {
+    fun result(c: Context, headline: String, body: String, tracks: List<GateTracks.Track>, advice: String, onView: () -> Unit, onDone: () -> Unit, icons: List<Int> = DEFAULT_ICONS, viewLabel: String = "View record"): View {
         val col = page(c)
         val tone = tracks[0].tone
         val from = when (tone) { GateTracks.Tone.OK -> 0xFF7FD17A.toInt(); GateTracks.Tone.CRITICAL -> 0xFFE5452F.toInt(); else -> 0xFFF0B24A.toInt() }
@@ -264,16 +264,16 @@ object GateScreens {
         }, Ui.lp(MATCH, dp(c, 132), dp(c, 24)))
         col.addView(Ui.title(c, headline, 34f).apply { gravity = Gravity.CENTER }, Ui.lp(MATCH, WRAP, dp(c, 12)))
         col.addView(Ui.text(c, body, 14.5f, R.color.ink2).apply { gravity = Gravity.CENTER }, Ui.lp(MATCH, WRAP, dp(c, 8)))
-        col.addView(tracksCard(c, tracks), Ui.lp(MATCH, WRAP, dp(c, 20)))
+        col.addView(tracksCard(c, tracks, icons), Ui.lp(MATCH, WRAP, dp(c, 20)))
         col.addView(Ui.text(c, advice, 13f, R.color.ink2).apply { gravity = Gravity.CENTER }, Ui.lp(MATCH, WRAP, dp(c, 14)))
         col.addView(cta(c, "Done", null) { onDone() }, Ui.lp(MATCH, dp(c, 52), dp(c, 20)))
-        col.addView(HomeView.secondaryButton(c, null, "View record") { onView() }.apply { minimumHeight = dp(c, 48) }, Ui.lp(MATCH, dp(c, 48), dp(c, 10)))
+        col.addView(HomeView.secondaryButton(c, null, viewLabel) { onView() }.apply { minimumHeight = dp(c, 48) }, Ui.lp(MATCH, dp(c, 48), dp(c, 10)))
         return col
     }
 
     /** The three independent tracks as three rows: device, gate approval, inventory system. */
-    fun tracksCard(c: Context, tracks: List<GateTracks.Track>) = card(c).apply {
-        val icons = listOf(R.drawable.ms_mobile, R.drawable.ms_gavel, R.drawable.ms_sync_alt)
+    val DEFAULT_ICONS = listOf(R.drawable.ms_mobile, R.drawable.ms_gavel, R.drawable.ms_sync_alt)
+    fun tracksCard(c: Context, tracks: List<GateTracks.Track>, icons: List<Int> = DEFAULT_ICONS) = card(c).apply {
         tracks.forEachIndexed { i, t ->
             addView(Ui.row(c, 12).apply {
                 addView(Ui.icon(c, icons[i], 22, R.color.ink2))

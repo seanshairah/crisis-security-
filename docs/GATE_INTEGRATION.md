@@ -1,7 +1,7 @@
 # Gate Inventory integration guide
 
 For the team running the **inventory system** that receives gate decisions from Crisis Security.
-Machine-readable contract: [`docs/openapi/gate-integration.yaml`](openapi/gate-integration.yaml).
+This guide covers stock decisions. Vehicle movements, incidents, the reconciliation API and the full Node.js example are in [`API_HANDBOOK.md`](API_HANDBOOK.md) (also `API_HANDBOOK.pdf`). Machine-readable contract: [`docs/openapi/integration-v1.yaml`](openapi/integration-v1.yaml).
 A working receiver you can copy: [`scripts/gate-receiver.mjs`](../scripts/gate-receiver.mjs).
 
 ## How it fits together
@@ -85,13 +85,13 @@ Rules for applying it:
 
 ### What the portal does with your answer
 
-| You answer                                                       | Portal does                                         |
-| ---------------------------------------------------------------- | --------------------------------------------------- |
-| `2xx` with `{accepted:true, deliveryId}` matching                | Marks delivered                                     |
-| `2xx` without a matching acknowledgement                         | Treats as not delivered, retries                    |
-| `5xx`, timeout, network error, `401/403/404/408/409/423/425/429` | Retries with backoff (15 s doubling, capped at 1 h) |
-| Other `4xx`, or `{accepted:false, retryable:false}`              | Parks it immediately and alerts an operator         |
-| Still failing after `GATE_MAX_ATTEMPTS`                          | Parks it and alerts an operator                     |
+| You answer                                                       | Portal does                                          |
+| ---------------------------------------------------------------- | ---------------------------------------------------- |
+| `2xx` with `{accepted:true, deliveryId}` matching                | Marks delivered                                      |
+| `2xx` without a matching acknowledgement                         | Treats as not delivered, retries                     |
+| `5xx`, timeout, network error, `401/403/404/408/409/423/425/429` | Retries with backoff (1 min doubling, capped at 1 h) |
+| Other `4xx`, or `{accepted:false, retryable:false}`              | Parks it immediately and alerts an operator          |
+| Still failing after `GATE_MAX_ATTEMPTS`                          | Parks it and alerts an operator                      |
 
 Answer within **10 seconds**. Do slow work after acknowledging. A `gate.ping.v1` event is a
 connectivity test: acknowledge it, change nothing. Redirects are not followed.

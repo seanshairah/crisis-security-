@@ -27,6 +27,8 @@ import { getSettingNumber } from "@/lib/settings";
 import { effectiveStatus } from "@/lib/gateway/service";
 import { cn } from "@/lib/cn";
 import { alertInclude } from "@/lib/gateway/alerts";
+import { currentRelease, distributable } from "@/lib/app-release";
+import { AppReleaseBanner } from "@/components/app-release-banner";
 
 export const metadata = { title: "Overview" };
 
@@ -133,6 +135,9 @@ export default async function DashboardPage({
   const sites = await db.location.count({ where: { active: true } });
   const patrolTone = patrol.missed > 0 ? "warn" : patrol.due === 0 ? "neutral" : "ok";
 
+  // Only managers install phones, so only they are offered the download.
+  const release = can.manageLocations(user) ? await currentRelease() : undefined;
+  const dist = distributable(release ?? null);
   return (
     <div className="min-w-0 space-y-4">
       <header className="flex flex-wrap items-start justify-between gap-4">
@@ -165,6 +170,7 @@ export default async function DashboardPage({
           </Link>
         </div>
       </header>
+      {release !== undefined && <AppReleaseBanner release={release} dist={dist} outdated={0} />}
 
       <NeedsYouNow items={queue} calm={{ guards: o.onDuty, patrolsVerified: patrol.completed }} />
 

@@ -59,6 +59,9 @@
     "docs:api": "tsx scripts/dev/generate-patrol-api-docs.ts",
     "docs:api:check": "tsx scripts/dev/generate-patrol-api-docs.ts --check",
     "gate:receiver": "node scripts/gate-receiver.mjs",
+    "docs:handbook": "node scripts/dev/build-api-handbook.mjs",
+    "docs:handbook:check": "node scripts/dev/build-api-handbook.mjs --check",
+    "test:vehicle-integration": "node --import tsx scripts/dev/vehicle-integration.ts",
     "test:gate-integration": "node --import tsx scripts/dev/gate-inventory-integration.ts"
   },
   "prisma": {
@@ -90,6 +93,7 @@
     "@material-symbols/svg-400": "0.48.0",
     "@tailwindcss/postcss": "^4.3.3",
     "@types/google.maps": "^3.66.7",
+    "@types/js-yaml": "^4.0.9",
     "@types/leaflet": "^1.9.12",
     "@types/node": "^22",
     "@types/qrcode": "^1.5.6",
@@ -100,6 +104,7 @@
     "dotenv": "^18.0.7",
     "eslint": "^9",
     "eslint-config-next": "^15.5.29",
+    "js-yaml": "^4.3.2",
     "playwright-core": "^1.64.0",
     "prettier": "^3.10.1",
     "prisma": "^6.19.3",

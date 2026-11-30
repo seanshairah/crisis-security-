@@ -11,7 +11,10 @@ import zw.co.crisis.security.patrol.GateForm
 import zw.co.crisis.security.patrol.GateItem
 import zw.co.crisis.security.patrol.GateTracks
 import zw.co.crisis.security.patrol.ScanOutcome
+import zw.co.crisis.security.patrol.VehicleArriveForm
+import zw.co.crisis.security.patrol.VehicleDepartForm
 import zw.co.crisis.security.ui.GateScreens
+import zw.co.crisis.security.ui.VehicleScreens
 import zw.co.crisis.security.ui.DeliveryTrail
 import zw.co.crisis.security.ui.GuardChrome
 import zw.co.crisis.security.ui.GuardScreens
@@ -99,6 +102,22 @@ abstract class GuardShots(night: Boolean) {
     fun gateHome() = shot("gate-home", GateScreens.home(paparazzi.context, GateScreens.Home("Emulator Gate Test Site", true, null,
         listOf(GateScreens.Row("Arrival · Tafara Grain Traders", "19:10", GateTracks.forLocal("QUEUED"))),
         listOf(GateScreens.Row("Departure · INV-2291", "Zimplow · ABC 1234", GateTracks.forMovement(JSONObject("""{"status":"PENDING","deliveries":[]}"""))))), object : GateScreens.HomeActions {}), GuardChrome.Tab.PATROL)
+
+    private val truckForm = VehicleArriveForm().apply {
+        checkpointId = "g1"; truckRegistration = "AFN 4821"; trailerRegistration = "TR 77"; driverName = "Tendai Moyo"; driverIdNumber = "63-123456X63"
+        transportCompany = "Tafara Haulage"; purpose = "Deliver maize"; destination = "Warehouse 2"; fuel = "HALF"; odometer = "120345"
+    }
+    fun vehicleHome() = shot("vehicle-home", VehicleScreens.home(paparazzi.context, VehicleScreens.Home("Emulator Gate Test Site", true, null,
+        listOf(VehicleScreens.Truck("AFN 4821", "Tendai Moyo · since 08:42", true), VehicleScreens.Truck("BKL 9034", "Rudo Chari · since 07:15", true)),
+        listOf(VehicleScreens.Truck("CDE 1180", "Farai Ncube · left 06:50 · tap to record its return", false)), true,
+        listOf(VehicleScreens.Truck("AFN 4821", "Arrival · 08:42", true, GateTracks.forVehicle("QUEUED", null)))), object : VehicleScreens.HomeActions {}), GuardChrome.Tab.PATROL)
+    fun vehicleArrive() = shot("vehicle-arrive", VehicleScreens.arrive(paparazzi.context, truckForm, "Emulator Gate Test Site", "Weighbridge", emptyMap(), object : VehicleScreens.ArriveActions {}), GuardChrome.Tab.PATROL)
+    fun vehicleArriveErrors() = shot("vehicle-arrive-errors", VehicleScreens.arrive(paparazzi.context, VehicleArriveForm(), "Emulator Gate Test Site", "", VehicleArriveForm().problems(), object : VehicleScreens.ArriveActions {}), GuardChrome.Tab.PATROL)
+    fun vehicleDepart() {
+        val d = VehicleDepartForm("v1", 120345, "HALF").apply { checkpointId = "g1"; fuel = "FULL"; odometer = "120330"; driverConfirmed = true; cargoReference = "DN-20418" }
+        shot("vehicle-depart", VehicleScreens.depart(paparazzi.context, d, "AFN 4821 · VM-20261130-ABCDE", "Arrived 08:42 · Fuel Half · Odometer 120345 km\nDriver Tendai Moyo", "Weighbridge", emptyMap(), object : VehicleScreens.DepartActions {}), GuardChrome.Tab.PATROL)
+    }
+    fun vehicleSaved() = shot("vehicle-saved-offline", GateScreens.result(paparazzi.context, "Saved on this phone", "Arrival of AFN 4821 is kept safely. It sends when you are back online. Do not record it again.", GateTracks.forVehicle("QUEUED", null), GateTracks.vehicleAdvice(GateTracks.forVehicle("QUEUED", null)), {}, {}, listOf(zw.co.crisis.security.R.drawable.ms_mobile, zw.co.crisis.security.R.drawable.ms_task_alt), "Back to vehicles"), GuardChrome.Tab.PATROL, sync = SyncLine.of(false, 1, null))
 }
 
 class GuardDark : GuardShots(night = true) {
@@ -122,6 +141,11 @@ class GuardDark : GuardShots(night = true) {
     @Test fun gateSavedOfflineShot() = gateSavedOffline()
     @Test fun gateClearedShot() = gateCleared()
     @Test fun gateHomeShot() = gateHome()
+    @Test fun vehicleHomeShot() = vehicleHome()
+    @Test fun vehicleArriveShot() = vehicleArrive()
+    @Test fun vehicleArriveErrorsShot() = vehicleArriveErrors()
+    @Test fun vehicleDepartShot() = vehicleDepart()
+    @Test fun vehicleSavedShot() = vehicleSaved()
 }
 
 class GuardLight : GuardShots(night = false) {

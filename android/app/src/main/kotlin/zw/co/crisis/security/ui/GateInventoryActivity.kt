@@ -123,7 +123,7 @@ class GateInventoryActivity : AppCompatActivity() {
 
     private fun home(): GateScreens.Home {
         val sid = sessionId()
-        val saved = if (sid.isBlank()) emptyList() else store.gateSaved(sid).map { s ->
+        val saved = if (sid.isBlank()) emptyList() else store.gateSaved(sid).filter { it.command.optString("module") != "VEHICLE" }.map { s ->
             GateScreens.Row("${if (s.direction == "ARRIVAL") "Arrival" else "Departure"} · ${s.command.optJSONObject("details")?.optString("party").orEmpty()}", java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(s.createdAt)), tracksFor(s.state, s.result))
         }
         val rows = items().map { m ->

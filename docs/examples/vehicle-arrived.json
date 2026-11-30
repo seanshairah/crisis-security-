@@ -1,0 +1,53 @@
+{
+  "deliveryId": "evt_001",
+  "eventId": "evt_001",
+  "event": "vehicle.arrived",
+  "schemaVersion": 1,
+  "sequence": 1,
+  "occurredAt": "2026-11-30T10:52:36.231Z",
+  "receivedAt": "2026-11-30T10:54:36.235Z",
+  "site": {
+    "id": "id_002",
+    "name": "Harare Warehouse 2"
+  },
+  "recordedBy": {
+    "kind": "GUARD",
+    "name": "Rudo Chari",
+    "guardNo": "G-014"
+  },
+  "visit": {
+    "id": "id_003",
+    "driver": {
+      "name": "Tendai Moyo",
+      "idNumber": "63-123456X63"
+    },
+    "status": "INSIDE",
+    "purpose": "Deliver maize",
+    "arrivedAt": "2026-11-30T10:52:36.231Z",
+    "reference": "VM-20261130-M57XR",
+    "departedAt": null,
+    "destination": "Warehouse 2",
+    "vehicleType": "TRUCK",
+    "transportCompany": "Tafara Haulage",
+    "truckRegistration": "REJ 1",
+    "trailerRegistration": "TR 77",
+    "previousVisitReference": null
+  },
+  "reading": {
+    "fuel": "HALF",
+    "odometerKm": 120000
+  },
+  "arrival": {
+    "fuel": "HALF",
+    "note": null,
+    "odometerKm": 120000
+  },
+  "departure": null,
+  "derived": {
+    "minutesOnSite": null,
+    "fuelLevelChange": null,
+    "odometerDeltaKm": null
+  },
+  "flags": [],
+  "note": null
+}

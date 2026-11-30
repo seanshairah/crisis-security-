@@ -1,0 +1,79 @@
+{
+  "deliveryId": "evt_001",
+  "eventId": "evt_001",
+  "event": "gate.decision.v1",
+  "schemaVersion": 1,
+  "sequence": 3,
+  "occurredAt": "2026-11-30T10:58:08.723Z",
+  "receivedAt": "2026-11-30T10:58:08.714Z",
+  "movementId": "mov_002",
+  "reference": "external:INV-2291",
+  "externalReference": "INV-2291",
+  "source": "EXTERNAL",
+  "locationId": "site_003",
+  "siteName": "Harare Warehouse 2",
+  "direction": "DEPARTURE",
+  "expected": {
+    "note": "",
+    "items": [
+      {
+        "name": "Maize",
+        "unit": "bags",
+        "quantity": 25,
+        "description": ""
+      },
+      {
+        "name": "Seed",
+        "unit": "kg",
+        "quantity": 10,
+        "description": ""
+      }
+    ],
+    "party": "Tafara Grain Traders",
+    "place": "Zimplow Mill",
+    "category": "MAIZE",
+    "occurredAt": "2026-11-30T10:58:08.391Z",
+    "vehicleType": "TRUCK",
+    "deliveryNote": "",
+    "registration": "TEST123"
+  },
+  "observed": {
+    "note": "",
+    "items": [
+      {
+        "name": "Maize",
+        "unit": "bags",
+        "quantity": 24,
+        "description": ""
+      }
+    ],
+    "party": "Tafara Grain Traders",
+    "place": "Zimplow Mill",
+    "category": "MAIZE",
+    "occurredAt": "2026-11-30T10:58:08.391Z",
+    "vehicleType": "TRUCK",
+    "deliveryNote": "",
+    "registration": "TEST123"
+  },
+  "discrepancies": [
+    "items"
+  ],
+  "status": "APPROVED",
+  "inventoryEvents": [
+    "inventory.transaction_approved",
+    "inventory.stock_dispatched"
+  ],
+  "reason": "Actual count of 24 accepted",
+  "guard": {
+    "name": "Rudo Chari",
+    "guardNo": "G-014"
+  },
+  "checkpoint": {
+    "name": "Gate"
+  },
+  "decidedByRole": "SUPERVISOR",
+  "decisionAt": "2026-11-30T10:58:08.723Z",
+  "capturedAt": "2026-11-30T10:58:08.473Z",
+  "version": 3,
+  "correctionOf": null
+}

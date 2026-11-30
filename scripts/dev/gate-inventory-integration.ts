@@ -435,6 +435,7 @@ async function main() {
     for await (const chunk of req) raw += chunk;
     const body = JSON.parse(raw);
     assert.equal(req.headers["idempotency-key"], body.deliveryId);
+    assert.equal(body.eventId, body.deliveryId);
     assert.ok(
       verifyGateSignature(
         process.env.GATE_OUTBOUND_SIGNING_SECRET!,
@@ -576,6 +577,18 @@ async function main() {
   assert.equal(
     (await db.gateMovement.findUniqueOrThrow({ where: { id: a.id } })).status,
     "APPROVED",
+  );
+  checks++;
+  const approvedPayload = (await db.gateDelivery.findFirstOrThrow({ where: { movementId: a.id } }))
+    .payload as { inventoryEvents: string[] };
+  assert.ok(approvedPayload.inventoryEvents.includes("inventory.transaction_approved"));
+  const approvedText = JSON.stringify(approvedPayload);
+  for (const leak of [guard.id, session.id, checkpoint.id, device.id, shift.id])
+    assert.ok(!approvedText.includes(leak), "the stock decision must not carry internal ids");
+  assert.ok(
+    approvedPayload.inventoryEvents.some((e) =>
+      ["inventory.stock_received", "inventory.stock_dispatched"].includes(e),
+    ),
   );
   checks++;
   console.log(

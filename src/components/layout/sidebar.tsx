@@ -68,6 +68,7 @@ export function Sidebar({
         { href: "/handover", label: "Shift handover", icon: "swap_horiz" },
         { href: "/patrols", label: "Patrol command", icon: "location_on" },
         { href: "/gate-inventory", label: "Gate Inventory", icon: "assignment" },
+        { href: "/vehicles", label: "Vehicle movement", icon: "local_shipping" },
         { href: "/attendance", label: "Attendance", icon: "assignment" },
         { href: "/attendance/check-ins", label: "Check-ins", icon: "phone_callback" },
         { href: "/incidents", label: "Incidents", icon: "report", count: counts.incidents },
@@ -99,6 +100,9 @@ export function Sidebar({
       ? [{ href: "/setup", label: "Guided setup", icon: "assignment" } as Item]
       : []),
     { href: "/reports", label: "Reports", icon: "bar_chart" },
+    ...(role !== "SUPERVISOR"
+      ? [{ href: "/integrations", label: "Integrations", icon: "webhook" } as Item]
+      : []),
     ...(role === "SUPER_ADMIN"
       ? ([
           { href: "/users", label: "Users", icon: "manage_accounts" },
@@ -112,6 +116,7 @@ export function Sidebar({
     ...(role === "SUPERVISOR" ? [] : ["/setup"]),
     "/patrols",
     "/gate-inventory",
+    "/vehicles",
     "/locations",
     "/guards",
     "/shifts",

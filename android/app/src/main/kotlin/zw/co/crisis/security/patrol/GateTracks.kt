@@ -17,6 +17,25 @@ object GateTracks {
         else -> listOf(device("Saved on phone", "Waiting", Tone.WAIT), gate("Not decided yet", "Review", Tone.WARN), sync("Not queued", "Idle", Tone.IDLE))
     }
 
+    /**
+     * A vehicle record has no gate approval: it is an audit record, not a decision. Two rows only: did this phone keep it,
+     * and does the server hold it (the server sends it on to the inventory system by itself).
+     */
+    fun forVehicle(localState: String, result: String?): List<Track> {
+        val ref = runCatching { JSONObject(result ?: "").optString("reference") }.getOrDefault("").ifBlank { null }
+        return when (localState) {
+            "SENT" -> listOf(Track("Device", "Reached server", "Done", Tone.OK), Track("Audit record", ref ?: "Recorded", "Recorded", Tone.OK))
+            "ATTENTION" -> listOf(Track("Device", "Needs operations", "Check", Tone.CRITICAL), Track("Audit record", "Not recorded", "Stopped", Tone.CRITICAL))
+            else -> listOf(Track("Device", "Saved on phone", "Waiting", Tone.WAIT), Track("Audit record", "Waiting for signal", "Waiting", Tone.WAIT))
+        }
+    }
+
+    fun vehicleAdvice(tracks: List<Track>): String = when {
+        tracks[0].tone == Tone.CRITICAL -> "Operations needs to look at this. Do not record it again; call them."
+        tracks[0].tone == Tone.OK -> "Recorded. You do not need to do anything else."
+        else -> "Saved on this phone. It sends itself when there is signal. Do not record it again."
+    }
+
     /** From a movement the server returned. */
     fun forMovement(m: JSONObject): List<Track> {
         val delivery = m.optJSONArray("deliveries")?.optJSONObject(0)

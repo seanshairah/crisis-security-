@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import type { IncidentCategory, IncidentSource, Severity } from "@prisma/client";
 import { audit } from "@/lib/audit";
+import { enqueueEvent } from "@/lib/integration/outbox";
 
 export type CreateIncidentInput = {
   guardId: string;
@@ -24,19 +25,54 @@ export async function nextIncidentNo(): Promise<string> {
 
 export async function createIncident(input: CreateIncidentInput) {
   const incidentNo = await nextIncidentNo();
-  const incident = await db.incident.create({
-    data: {
-      incidentNo,
-      guardId: input.guardId,
-      locationId: input.locationId,
-      shiftId: input.shiftId ?? null,
-      category: input.category,
-      severity: input.severity,
-      description: input.description,
-      source: input.source,
-      supervisorId: input.supervisorId ?? null,
-      occurredAt: input.occurredAt ?? new Date(),
-    },
+  // The outbound audit event is written in the same transaction, so an incident exists if and only if
+  // its event is queued. Delivery happens later and never blocks recording.
+  const incident = await db.$transaction(async (tx) => {
+    const created = await tx.incident.create({
+      data: {
+        incidentNo,
+        guardId: input.guardId,
+        locationId: input.locationId,
+        shiftId: input.shiftId ?? null,
+        category: input.category,
+        severity: input.severity,
+        description: input.description,
+        source: input.source,
+        supervisorId: input.supervisorId ?? null,
+        occurredAt: input.occurredAt ?? new Date(),
+      },
+    });
+    const [site, guard] = await Promise.all([
+      tx.location.findUnique({ where: { id: input.locationId }, select: { id: true, name: true } }),
+      tx.guard.findUnique({
+        where: { id: input.guardId },
+        select: { guardNo: true, firstName: true, lastName: true },
+      }),
+    ]);
+    await enqueueEvent(tx, {
+      type: "security.incident_recorded",
+      aggregateType: "Incident",
+      aggregateId: created.id,
+      payload: {
+        occurredAt: created.occurredAt,
+        site,
+        incident: {
+          id: created.id,
+          number: created.incidentNo,
+          category: created.category,
+          severity: created.severity,
+          status: created.status,
+          source: created.source,
+          description: created.description,
+        },
+        recordedBy: {
+          kind: "GUARD",
+          guardNo: guard?.guardNo ?? null,
+          name: guard ? `${guard.firstName} ${guard.lastName}`.trim() : null,
+        },
+      },
+    });
+    return created;
   });
   await audit({
     userId: input.actorUserId,

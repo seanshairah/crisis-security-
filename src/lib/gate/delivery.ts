@@ -11,11 +11,18 @@ export function deliveryTarget() {
   return c.url;
 }
 
+function previousSecret(): string | null {
+  const v = process.env.GATE_OUTBOUND_SIGNING_SECRET_PREVIOUS ?? "";
+  return v.length >= 32 ? v : null;
+}
+
 type Outcome = { success: boolean; permanent: boolean; detail: string; status?: number };
 
 /** 4xx other than these means the receiver understood and refused: retrying the same bytes cannot help. */
 const RETRYABLE_4XX = new Set([401, 403, 404, 408, 409, 423, 425, 429]);
 
+export type { Outcome };
+export { RETRYABLE_4XX };
 export function backoffSeconds(attempts: number, rand = Math.random()): number {
   const base = Math.min(3600, 2 ** Math.min(attempts + 1, 10) * 15);
   return Math.round(base * (0.8 + rand * 0.4));
@@ -30,7 +37,7 @@ export async function postSigned(
   deliveryId: string,
   payload: object,
 ): Promise<Outcome> {
-  const body = JSON.stringify({ deliveryId, ...payload });
+  const body = JSON.stringify({ deliveryId, eventId: deliveryId, ...payload });
   const timestamp = Math.floor(Date.now() / 1000);
   let response: Response;
   try {
@@ -48,6 +55,11 @@ export async function postSigned(
         "x-crisis-delivery": deliveryId,
         "x-crisis-timestamp": String(timestamp),
         "x-crisis-signature": signGateBody(secret, timestamp, body),
+        // During a secret rotation the previous secret also signs, so the receiver can switch over
+        // without a window in which every delivery fails.
+        ...(previousSecret()
+          ? { "x-crisis-signature-previous": signGateBody(previousSecret()!, timestamp, body) }
+          : {}),
       },
       body,
     });

@@ -29,3 +29,17 @@ export function verifyGateSignature(
   const supplied = Buffer.from(header);
   return expected.length === supplied.length && timingSafeEqual(expected, supplied);
 }
+
+/** Accepts either of the two signature headers a rotating sender produces. */
+export function verifyGateSignatureAny(
+  secret: string,
+  headers: { signature?: string | null; previous?: string | null },
+  timestamp: string | null | undefined,
+  body: string,
+  nowMs = Date.now(),
+): boolean {
+  return (
+    verifyGateSignature(secret, headers.signature, timestamp, body, nowMs) ||
+    verifyGateSignature(secret, headers.previous, timestamp, body, nowMs)
+  );
+}

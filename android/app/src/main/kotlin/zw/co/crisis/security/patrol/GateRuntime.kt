@@ -8,7 +8,7 @@ class GateRuntime(context: Context) {
     fun sync(api: ApiClient) = synchronized(lock) {
         for (command in store.gatePending()) {
             try {
-                val r = api.gateCommand(command)
+                val r = if (command.optString("module") == "VEHICLE") api.vehicleCommand(command) else api.gateCommand(command)
                 store.gateAck(command.getString("commandId"), "SENT", r.toString())
             } catch (e: ApiClient.ApiException) {
                 if (e.status in listOf(400,403,404,409)) store.gateAck(command.getString("commandId"), "ATTENTION", e.message ?: "Needs operations review")
